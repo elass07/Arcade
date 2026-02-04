@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Arcade</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Inter:wght@300;500&display=swap');
+        
+        body { font-family: 'Inter', sans-serif; background: #020617; }
+        .font-game { font-family: 'Orbitron', sans-serif; }
+        
+        .glass { 
+            background: rgba(15, 23, 42, 0.8); 
+            backdrop-filter: blur(12px); 
+            border: 1px solid rgba(56, 189, 248, 0.2); 
+        }
+
+        .neon-text { text-shadow: 0 0 10px rgba(56, 189, 248, 0.5); }
+        
+        /* Grid transition for sliding puzzle */
+        .tile { transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); }
+    </style>
+</head>
+<body class="text-slate-100 min-h-screen flex flex-col items-center justify-center p-4">
+
+    <div id="home-page" class="text-center max-w-2xl animate-in fade-in zoom-in duration-700">
+        <h1 class="font-game text-6xl font-bold mb-4 bg-gradient-to-b from-cyan-400 to-blue-600 bg-clip-text text-transparent">
+            ELIAS ARCADE
+        </h1>
+        <p class="text-slate-400 text-lg mb-8 tracking-wide">CHALLENGE YOUR BRAIN IN THE DIGITAL REALM</p>
+        <button onclick="showLobby()" class="px-10 py-4 bg-cyan-600 hover:bg-cyan-500 rounded-full font-bold tracking-[0.2em] transition-all transform hover:scale-110 shadow-[0_0_20px_rgba(8,145,178,0.4)]">
+            ENTER SYSTEM
+        </button>
+    </div>
+
+    <div id="lobby" class="hidden grid grid-cols-1 md:grid-cols-3 gap-6 w-full max-w-5xl">
+        <div onclick="initGame('puzzle')" class="glass p-8 rounded-3xl cursor-pointer hover:border-cyan-400 transition group">
+            <div class="text-cyan-400 text-4xl mb-4"><i class="fas fa-puzzle-piece"></i>🧩</div>
+            <h3 class="font-game text-xl mb-2">Neon Slider</h3>
+            <p class="text-slate-500 text-sm">Organize the scrambled numbers in ascending order.</p>
+        </div>
+        <div onclick="initGame('memory')" class="glass p-8 rounded-3xl cursor-pointer hover:border-purple-400 transition group">
+            <div class="text-purple-400 text-4xl mb-4">🧠</div>
+            <h3 class="font-game text-xl mb-2">Neural Match</h3>
+            <p class="text-slate-500 text-sm">Test your short-term memory by matching pairs.</p>
+        </div>
+        <div onclick="initGame('speed')" class="glass p-8 rounded-3xl cursor-pointer hover:border-rose-400 transition group">
+            <div class="text-rose-400 text-4xl mb-4">⚡</div>
+            <h3 class="font-game text-xl mb-2">Pulse Clicker</h3>
+            <p class="text-slate-500 text-sm">High-speed reaction test. Hit the targets fast.</p>
+        </div>
+    </div>
+
+    <div id="game-container" class="hidden w-full max-w-2xl glass p-8 rounded-[2rem] relative shadow-2xl">
+        <div id="instruction-overlay" class="absolute inset-0 z-20 bg-slate-950/95 rounded-[2rem] flex flex-col items-center justify-center p-10 text-center">
+            <h2 id="ins-title" class="font-game text-3xl text-cyan-400 mb-4"></h2>
+            <p id="ins-text" class="text-slate-300 mb-8 leading-relaxed"></p>
+            <button onclick="startGame()" class="px-8 py-3 bg-white text-slate-950 font-bold rounded-lg hover:bg-cyan-400 transition">READY</button>
+        </div>
+
+        <div class="flex justify-between items-center mb-6">
+            <h2 id="current-game-title" class="font-game text-2xl neon-text"></h2>
+            <button onclick="showLobby()" class="text-slate-500 hover:text-white text-xs uppercase tracking-widest">Quit</button>
+        </div>
+
+        <div id="viewport" class="min-h-[350px] flex items-center justify-center bg-slate-900/50 rounded-xl p-4"></div>
+        
+        <div class="mt-6 flex justify-between items-center text-sm font-mono text-cyan-500/80">
+            <span id="score-val">SCORE: 0</span>
+            <span id="timer-val">TIME: 0s</span>
+        </div>
+    </div>
+
+    <script>
+        let currentGame = '';
+        const viewport = document.getElementById('viewport');
+        const scoreVal = document.getElementById('score-val');
+        
+        const gameData = {
+            puzzle: {
+                title: "Neon Slider",
+                ins: "Click on tiles adjacent to the empty dark square to move them. Sort the numbers 1 through 8 from top-left to bottom-right to win!",
+            },
+            memory: {
+                title: "Neural Match",
+                ins: "Flip the cards to find matching pairs. The faster you match, the higher your score. Memory is key!",
+            },
+            speed: {
+                title: "Pulse Clicker",
+                ins: "Cyan orbs will appear randomly. Click them as fast as possible! You have 15 seconds to set a high score.",
+            }
+        };
+
+        function showLobby() {
+            document.getElementById('home-page').classList.add('hidden');
+            document.getElementById('game-container').classList.add('hidden');
+            document.getElementById('lobby').classList.remove('hidden');
+        }
+
+        function initGame(type) {
+            currentGame = type;
+            document.getElementById('lobby').classList.add('hidden');
+            document.getElementById('game-container').classList.remove('hidden');
+            document.getElementById('instruction-overlay').classList.remove('hidden');
+            
+            document.getElementById('ins-title').innerText = gameData[type].title;
+            document.getElementById('ins-text').innerText = gameData[type].ins;
+            document.getElementById('current-game-title').innerText = gameData[type].title;
+            viewport.innerHTML = "";
+            scoreVal.innerText = "SCORE: 0";
+        }
+
+        function startGame() {
+            document.getElementById('instruction-overlay').classList.add('hidden');
+            if(currentGame === 'puzzle') runPuzzle();
+            if(currentGame === 'memory') runMemory();
+            if(currentGame === 'speed') runSpeed();
+        }
+
+        // --- PUZZLE LOGIC ---
+        function runPuzzle() {
+            let tiles = [1, 2, 3, 4, 5, 6, 7, 8, null].sort(() => Math.random() - 0.5);
+            const render = () => {
+                viewport.className = "grid grid-cols-3 gap-3";
+                viewport.innerHTML = "";
+                tiles.forEach((num, i) => {
+                    const t = document.createElement('div');
+                    t.className = `w-20 h-20 sm:w-24 sm:h-24 rounded-xl flex items-center justify-center font-game text-2xl cursor-pointer tile ${num ? 'bg-cyan-600 shadow-lg shadow-cyan-900/20' : 'bg-slate-800'}`;
+                    t.innerText = num || "";
+                    t.onclick = () => {
+                        const empty = tiles.indexOf(null);
+                        const row = Math.floor(i / 3), col = i % 3;
+                        const eRow = Math.floor(empty / 3), eCol = empty % 3;
+                        if (Math.abs(row - eRow) + Math.abs(col - eCol) === 1) {
+                            [tiles[i], tiles[empty]] = [tiles[empty], tiles[i]];
+                            render();
+                            checkWin();
+                        }
+                    };
+                    viewport.appendChild(t);
+                });
+            };
+            const checkWin = () => {
+                if(tiles.slice(0, 8).every((v, i) => v === i + 1)) {
+                    viewport.innerHTML = "<div class='text-center'><h2 class='text-4xl text-emerald-400 font-game'>SOLVED!</h2></div>";
+                }
+            };
+            render();
+        }
+
+        // --- MEMORY LOGIC ---
+        function runMemory() {
+            const icons = ['🔥','🔥','💎','💎','🚀','🚀','⚡','⚡'];
+            const shuffled = icons.sort(() => Math.random() - 0.5);
+            viewport.className = "grid grid-cols-4 gap-3";
+            let flipped = [];
+            shuffled.forEach(icon => {
+                const c = document.createElement('div');
+                c.className = "w-16 h-16 bg-slate-800 rounded-lg flex items-center justify-center text-2xl cursor-pointer";
+                c.onclick = () => {
+                    if(flipped.length < 2 && !c.innerText) {
+                        c.innerText = icon; c.classList.add('bg-purple-900');
+                        flipped.push(c);
+                        if(flipped.length === 2) {
+                            if(flipped[0].innerText === flipped[1].innerText) flipped = [];
+                            else setTimeout(() => { flipped.forEach(x => {x.innerText = ""; x.classList.remove('bg-purple-900')}); flipped = [] }, 500);
+                        }
+                    }
+                };
+                viewport.appendChild(c);
+            });
+        }
+
+        // --- SPEED LOGIC ---
+        function runSpeed() {
+            viewport.className = "relative w-full h-80 bg-slate-950 rounded-xl overflow-hidden";
+            let score = 0;
+            let active = true;
+            const spawn = () => {
+                if(!active) return;
+                const dot = document.createElement('div');
+                dot.className = "absolute w-12 h-12 bg-rose-500 rounded-full cursor-pointer border-4 border-white shadow-xl";
+                dot.style.top = Math.random() * 80 + "%";
+                dot.style.left = Math.random() * 80 + "%";
+                dot.onclick = () => { score++; scoreVal.innerText = `SCORE: ${score}`; dot.remove(); spawn(); };
+                viewport.appendChild(dot);
+                setTimeout(() => { if(dot) dot.remove(); spawn(); }, 800);
+            };
+            spawn();
+            setTimeout(() => { active = false; viewport.innerHTML = `<h2 class='font-game text-3xl'>GAME OVER! SCORE: ${score}</h2>`; }, 15000);
+        }
+    </script>
+</body>
+</html>
